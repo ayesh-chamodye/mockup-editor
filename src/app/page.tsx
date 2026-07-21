@@ -85,11 +85,11 @@ export default function Home() {
             <a href="#devices" className="transition hover:text-foreground">Devices</a>
           </nav>
           <div className="flex items-center gap-3">
-            <Button variant="ghost" asChild className="hidden sm:inline-flex">
-              <a href="/editor">Open Editor</a>
+            <Button variant="ghost" className="hidden sm:inline-flex">
+              Open Editor
             </Button>
-            <Button asChild>
-              <a href="/editor" className="gap-2">
+            <Button size="lg" className="gap-2">
+              <a href="/editor">
                 Start Creating <ArrowRight className="h-4 w-4" />
               </a>
             </Button>
@@ -118,12 +118,12 @@ export default function Home() {
                   in the browser. No uploads, no servers, no signup.
                 </p>
                 <div className="mt-8 flex flex-wrap items-center gap-4">
-                  <Button size="lg" asChild className="gap-2 text-base">
+                  <Button size="lg" className="gap-2 text-base">
                     <a href="/editor">
                       Open Editor <ArrowRight className="h-4 w-4" />
                     </a>
                   </Button>
-                  <Button variant="outline" size="lg" asChild className="text-base">
+                  <Button variant="outline" size="lg" className="text-base">
                     <a href="#features">Explore features</a>
                   </Button>
                 </div>
@@ -273,7 +273,7 @@ export default function Home() {
                 your computer, and there is nothing to install.
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-                <Button size="lg" asChild className="gap-2">
+                <Button size="lg" className="gap-2">
                   <a href="/editor">
                     Launch Editor <ArrowRight className="h-4 w-4" />
                   </a>
