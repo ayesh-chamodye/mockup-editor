@@ -2,14 +2,15 @@
 
 import * as React from "react";
 import { useRef, useState, useEffect, useCallback } from "react";
-import { Canvas, Rect, Image as FabricImage, Shadow, Group } from "fabric";
-import { Trash2, ZoomIn, ZoomOut, Maximize, Crosshair, Loader2 } from "lucide-react";
+import { Canvas, Image as FabricImage, Shadow, Rect } from "fabric";
+import { Trash2, ZoomIn, ZoomOut, Maximize, Crosshair, Loader2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Device, EditorState } from "@/lib/types";
+import { deviceFrameSVG } from "@/lib/device-frames";
 
-interface CanvasEditorProps {
-  state: EditorState;
-  setState: React.Dispatch<React.SetStateAction<EditorState>>;
+function svgToDataUrl(svg: string) {
+  const blob = new Blob([svg], { type: "image/svg+xml" });
+  return URL.createObjectURL(blob);
 }
 
 function getDeviceColorFill(color: EditorState["deviceColor"]) {
@@ -28,13 +29,18 @@ function getDeviceColorFill(color: EditorState["deviceColor"]) {
   }
 }
 
+interface CanvasEditorProps {
+  state: EditorState;
+  setState: React.Dispatch<React.SetStateAction<EditorState>>;
+}
+
 export function CanvasEditor({ state, setState }: CanvasEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const fabricRef = useRef<Canvas | null>(null);
   const [zoom, setZoom] = useState(1);
   const [initialized, setInitialized] = useState(false);
-  const [imageLoading, setImageLoading] = useState(false);
+  const [frameLoading, setFrameLoading] = useState(false);
 
   const ensureCanvas = useCallback(() => {
     if (fabricRef.current) return fabricRef.current;
@@ -57,7 +63,6 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
     const canvas = ensureCanvas();
     if (!canvas) return;
     setInitialized(true);
-
     const handleResize = () => {
       const c = fabricRef.current;
       const cont = containerRef.current;
@@ -109,122 +114,98 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
     const cw = canvas.width || 800;
     const ch = canvas.height || 600;
 
-    const deviceBody = new Rect({
-      rx: d.radius,
-      ry: d.radius,
-      width: d.width,
-      height: d.height,
-      originX: "center",
-      originY: "center",
-      left: 0,
-      top: 0,
-      fill: deviceColor,
-      shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.35)", blur: 45, offsetX: 0, offsetY: 25 }) : undefined,
-      selectable: false,
-      evented: false,
-    });
-
-    const screenClip = new Rect({
-      rx: Math.max(0, d.radius - d.bezel),
-      ry: Math.max(0, d.radius - d.bezel),
-      width: d.screenWidth,
-      height: d.screenHeight,
-      originX: "center",
-      originY: "center",
-      absolutePositioned: false,
-    });
-
-    const items: any[] = [deviceBody];
-    if (d.category === "desktop") {
-      items.push(
-        new Rect({
-          rx: 4,
-          ry: 4,
-          width: 50,
-          height: 70,
-          originX: "center",
-          originY: "top",
-          left: 0,
-          top: d.height / 2,
-          fill: deviceColor,
-          shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.25)", blur: 25, offsetX: 0, offsetY: 15 }) : undefined,
-          selectable: false,
-          evented: false,
-        }),
-        new Rect({
-          rx: 10,
-          ry: 10,
-          width: d.baseWidth || 220,
-          height: d.baseHeight || 28,
-          originX: "center",
-          originY: "top",
-          left: 0,
-          top: d.height / 2 + 70,
-          fill: deviceColor,
-          shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.25)", blur: 25, offsetX: 0, offsetY: 15 }) : undefined,
-          selectable: false,
-          evented: false,
-        })
-      );
-    }
+    const groupObjects: any[] = [];
 
     if (state.image) {
-      setImageLoading(true);
+      setFrameLoading(true);
+
       try {
-        const img = await FabricImage.fromURL(state.image, { crossOrigin: "anonymous" });
-        const scaleX = d.screenWidth / (img.width || d.screenWidth);
-        const scaleY = d.screenHeight / (img.height || d.screenHeight);
-        img.set({
-          scaleX,
-          scaleY,
-          originX: "center",
-          originY: "center",
-          left: 0,
-          top: 0,
-          clipPath: screenClip,
-        });
-        const group = new Group([...items, img], {
-          left: cw / 2 + state.translateX,
-          top: ch / 2 + state.translateY,
-          originX: "center",
-          originY: "center",
+        const frameSvg = deviceFrameSVG({ ...d, category: state.device.category }, deviceColor);
+        const frameUrl = svgToDataUrl(frameSvg);
+        const frameImg = await FabricImage.fromURL(frameUrl, { crossOrigin: "anonymous" });
+
+        frameImg.set({
+          left: cw / 2 - d.width / 2 + state.translateX,
+          top: ch / 2 - d.height / 2 + state.translateY,
+          originX: "left",
+          originY: "top",
           scaleX: state.scale,
           scaleY: state.scale,
           angle: state.rotation,
-          hasControls: true,
+          shadow: state.shadowEnabled
+            ? new Shadow({ color: "rgba(0,0,0,0.35)", blur: 45, offsetX: 0, offsetY: 25 })
+            : undefined,
+          hasControls: false,
         });
-        canvas.add(group);
-        canvas.renderAll();
+        canvas.add(frameImg);
       } catch (e) {
-        const group = new Group(items, {
-          left: cw / 2 + state.translateX,
-          top: ch / 2 + state.translateY,
-          originX: "center",
-          originY: "center",
+        const fallback = new Rect({
+          rx: d.radius,
+          ry: d.radius,
+          width: d.width,
+          height: d.height,
+          left: cw / 2 - d.width / 2 + state.translateX,
+          top: ch / 2 - d.height / 2 + state.translateY,
+          originX: "left",
+          originY: "top",
+          fill: deviceColor,
+          shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.35)", blur: 45, offsetX: 0, offsetY: 25 }) : undefined,
+          selectable: false,
+          evented: false,
+        });
+        canvas.add(fallback);
+      }
+
+      if (state.image) {
+        try {
+          const img = await FabricImage.fromURL(state.image, { crossOrigin: "anonymous" });
+          img.set({
+            left: cw / 2 - d.width / 2 + d.bezel + state.translateX,
+            top: ch / 2 - d.height / 2 + d.bezel + state.translateY,
+            originX: "left",
+            originY: "top",
+            scaleX: (d.screenWidth) / (img.width || d.screenWidth) * state.scale,
+            scaleY: (d.screenHeight) / (img.height || d.screenHeight) * state.scale,
+            hasControls: false,
+          });
+          canvas.add(img);
+        } catch (e) {
+          console.error("image load failed", e);
+        }
+      }
+
+      setFrameLoading(false);
+    } else {
+      const frameSvg = deviceFrameSVG({ ...d, category: state.device.category }, deviceColor);
+      const frameUrl = svgToDataUrl(frameSvg);
+      FabricImage.fromURL(frameUrl, { crossOrigin: "anonymous" }).then((frameImg) => {
+        frameImg.set({
+          left: cw / 2 - d.width / 2 + state.translateX,
+          top: ch / 2 - d.height / 2 + state.translateY,
+          originX: "left",
+          originY: "top",
           scaleX: state.scale,
           scaleY: state.scale,
           angle: state.rotation,
-          hasControls: true,
+          shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.35)", blur: 45, offsetX: 0, offsetY: 25 }) : undefined,
+          hasControls: false,
         });
-        canvas.add(group);
+        canvas.add(frameImg);
         canvas.renderAll();
-      } finally {
-        setImageLoading(false);
-      }
-    } else {
-      const group = new Group(items, {
-        left: cw / 2 + state.translateX,
-        top: ch / 2 + state.translateY,
-        originX: "center",
-        originY: "center",
-        scaleX: state.scale,
-        scaleY: state.scale,
-        angle: state.rotation,
-        hasControls: true,
+      }).catch(() => {
+        const fallback = new Rect({
+          rx: d.radius, ry: d.radius, width: d.width, height: d.height,
+          left: cw / 2 - d.width / 2 + state.translateX,
+          top: ch / 2 - d.height / 2 + state.translateY,
+          originX: "left", originY: "top",
+          fill: deviceColor, selectable: false, evented: false,
+        });
+        canvas.add(fallback);
+        canvas.renderAll();
       });
-      canvas.add(group);
-      canvas.renderAll();
     }
+
+    canvas.renderAll();
   }, [state, initialized]);
 
   useEffect(() => {
@@ -234,13 +215,17 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
   const handleDownload = useCallback(async () => {
     const canvas = fabricRef.current;
     if (!canvas || !initialized) return;
-    const url = canvas.toDataURL({ format: "png", quality: 1, multiplier: 2, enableRetinaScaling: true });
-    const link = document.createElement("a");
-    link.download = `mockup-${Date.now()}.png`;
-    link.href = url;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    try {
+      const url = canvas.toDataURL({ format: "png", quality: 1, multiplier: 1 });
+      const link = document.createElement("a");
+      link.download = `mockup-${Date.now()}.png`;
+      link.href = url;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (e) {
+      console.error("download failed", e);
+    }
   }, [initialized]);
 
   const handleZoomIn = () => setZoom((z) => Math.min(z + 0.1, 3));
@@ -253,7 +238,7 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
         <div className="flex items-center gap-2 text-xs text-foreground/70">
           <Crosshair className="h-4 w-4" />
           {initialized ? "Canvas ready" : "Loading canvas..."}
-          {imageLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-foreground/60" />}
+          {frameLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-foreground/60" />}
         </div>
         <div className="flex items-center gap-1.5">
           <Button variant="ghost" size="icon" onClick={handleZoomOut} className="h-8 w-8" title="Zoom out">
@@ -268,7 +253,7 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
             <Maximize className="h-4 w-4" />
           </Button>
           <Button variant="ghost" size="icon" title="Download PNG" className="h-8 w-8" onClick={handleDownload}>
-            <Maximize className="h-4 w-4 rotate-180" />
+            <Download className="h-4 w-4" />
           </Button>
         </div>
       </div>
