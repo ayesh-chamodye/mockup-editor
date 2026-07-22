@@ -127,6 +127,16 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
 
       if (state.image) {
         const img = await FabricImage.fromURL(state.image, { crossOrigin: "anonymous" });
+        const clipRect = new Rect({
+          left: 0,
+          top: 0,
+          width: screen.width,
+          height: screen.height,
+          rx: screen.radius,
+          ry: screen.radius,
+          originX: "left",
+          originY: "top",
+        });
         img.set({
           left: baseLeft + screen.x,
           top: baseTop + screen.y,
@@ -135,6 +145,7 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
           scaleX: screen.width / (img.width || screen.width),
           scaleY: screen.height / (img.height || screen.height),
           hasControls: false,
+          clipPath: clipRect,
         });
         canvas.add(img);
       }
