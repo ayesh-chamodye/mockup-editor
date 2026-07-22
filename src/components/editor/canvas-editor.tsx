@@ -2,15 +2,14 @@
 
 import * as React from "react";
 import { useRef, useState, useEffect, useCallback } from "react";
-import { Canvas, Image as FabricImage, Shadow, Rect } from "fabric";
-import { Trash2, ZoomIn, ZoomOut, Maximize, Crosshair, Loader2, Download } from "lucide-react";
+import { Canvas, Image as FabricImage, Rect, Shadow } from "fabric";
+import { Download, ZoomIn, ZoomOut, Maximize, Crosshair, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Device, EditorState } from "@/lib/types";
-import { deviceFrameSVG } from "@/lib/device-frames";
 
-function svgToDataUrl(svg: string) {
-  const blob = new Blob([svg], { type: "image/svg+xml" });
-  return URL.createObjectURL(blob);
+interface CanvasEditorProps {
+  state: EditorState;
+  setState: React.Dispatch<React.SetStateAction<EditorState>>;
 }
 
 function getDeviceColorFill(color: EditorState["deviceColor"]) {
@@ -29,28 +28,21 @@ function getDeviceColorFill(color: EditorState["deviceColor"]) {
   }
 }
 
-interface CanvasEditorProps {
-  state: EditorState;
-  setState: React.Dispatch<React.SetStateAction<EditorState>>;
-}
-
 export function CanvasEditor({ state, setState }: CanvasEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const fabricRef = useRef<Canvas | null>(null);
   const [zoom, setZoom] = useState(1);
   const [initialized, setInitialized] = useState(false);
-  const [frameLoading, setFrameLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const ensureCanvas = useCallback(() => {
     if (fabricRef.current) return fabricRef.current;
     if (!canvasElRef.current || !containerRef.current) return null;
     const cont = containerRef.current.getBoundingClientRect();
-    const w = cont.width || 800;
-    const h = cont.height || 600;
     const canvas = new Canvas(canvasElRef.current, {
-      width: w,
-      height: h,
+      width: cont.width || 800,
+      height: cont.height || 600,
       backgroundColor: state.backgroundType === "transparent" ? "" : state.backgroundColor,
       preserveObjectStacking: true,
       selection: false,
@@ -109,108 +101,54 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
       return;
     }
 
-    const deviceColor = getDeviceColorFill(state.deviceColor);
     const d = state.device;
     const cw = canvas.width || 800;
     const ch = canvas.height || 600;
+    const baseLeft = cw / 2 - d.width / 2 + state.translateX;
+    const baseTop = ch / 2 - d.height / 2 + state.translateY;
+    const screen = d.screen || { x: d.bezel, y: d.bezel, width: d.screenWidth, height: d.screenHeight, radius: Math.max(0, d.radius - d.bezel) };
 
-    const groupObjects: any[] = [];
-
-    if (state.image) {
-      setFrameLoading(true);
-
-      try {
-        const frameSvg = deviceFrameSVG({ ...d, category: state.device.category }, deviceColor);
-        const frameUrl = svgToDataUrl(frameSvg);
-        const frameImg = await FabricImage.fromURL(frameUrl, { crossOrigin: "anonymous" });
-
+    setLoading(true);
+    try {
+      if (d.image) {
+        const frameImg = await FabricImage.fromURL(d.image, { crossOrigin: "anonymous" });
         frameImg.set({
-          left: cw / 2 - d.width / 2 + state.translateX,
-          top: ch / 2 - d.height / 2 + state.translateY,
+          left: baseLeft,
+          top: baseTop,
           originX: "left",
           originY: "top",
           scaleX: state.scale,
           scaleY: state.scale,
           angle: state.rotation,
-          shadow: state.shadowEnabled
-            ? new Shadow({ color: "rgba(0,0,0,0.35)", blur: 45, offsetX: 0, offsetY: 25 })
-            : undefined,
           hasControls: false,
         });
         canvas.add(frameImg);
-      } catch (e) {
-        const fallback = new Rect({
-          rx: d.radius,
-          ry: d.radius,
-          width: d.width,
-          height: d.height,
-          left: cw / 2 - d.width / 2 + state.translateX,
-          top: ch / 2 - d.height / 2 + state.translateY,
-          originX: "left",
-          originY: "top",
-          fill: deviceColor,
-          shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.35)", blur: 45, offsetX: 0, offsetY: 25 }) : undefined,
-          selectable: false,
-          evented: false,
-        });
-        canvas.add(fallback);
       }
 
       if (state.image) {
-        try {
-          const img = await FabricImage.fromURL(state.image, { crossOrigin: "anonymous" });
-          img.set({
-            left: cw / 2 - d.width / 2 + d.bezel + state.translateX,
-            top: ch / 2 - d.height / 2 + d.bezel + state.translateY,
-            originX: "left",
-            originY: "top",
-            scaleX: (d.screenWidth) / (img.width || d.screenWidth) * state.scale,
-            scaleY: (d.screenHeight) / (img.height || d.screenHeight) * state.scale,
-            hasControls: false,
-          });
-          canvas.add(img);
-        } catch (e) {
-          console.error("image load failed", e);
-        }
-      }
-
-      setFrameLoading(false);
-    } else {
-      const frameSvg = deviceFrameSVG({ ...d, category: state.device.category }, deviceColor);
-      const frameUrl = svgToDataUrl(frameSvg);
-      FabricImage.fromURL(frameUrl, { crossOrigin: "anonymous" }).then((frameImg) => {
-        frameImg.set({
-          left: cw / 2 - d.width / 2 + state.translateX,
-          top: ch / 2 - d.height / 2 + state.translateY,
+        const img = await FabricImage.fromURL(state.image, { crossOrigin: "anonymous" });
+        img.set({
+          left: baseLeft + screen.x,
+          top: baseTop + screen.y,
           originX: "left",
           originY: "top",
-          scaleX: state.scale,
-          scaleY: state.scale,
-          angle: state.rotation,
-          shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.35)", blur: 45, offsetX: 0, offsetY: 25 }) : undefined,
+          scaleX: screen.width / (img.width || screen.width),
+          scaleY: screen.height / (img.height || screen.height),
           hasControls: false,
         });
-        canvas.add(frameImg);
-        canvas.renderAll();
-      }).catch(() => {
-        const fallback = new Rect({
-          rx: d.radius, ry: d.radius, width: d.width, height: d.height,
-          left: cw / 2 - d.width / 2 + state.translateX,
-          top: ch / 2 - d.height / 2 + state.translateY,
-          originX: "left", originY: "top",
-          fill: deviceColor, selectable: false, evented: false,
-        });
-        canvas.add(fallback);
-        canvas.renderAll();
-      });
+        canvas.add(img);
+      }
+    } catch (e) {
+      console.error("render failed", e);
     }
 
     canvas.renderAll();
+    setLoading(false);
   }, [state, initialized]);
 
   useEffect(() => {
     if (initialized) renderMockup();
-  }, [initialized, state.device, state.image, state.scale, state.translateX, state.translateY, state.rotation, state.deviceColor, state.shadowEnabled, state.backgroundColor, renderMockup]);
+  }, [initialized, renderMockup]);
 
   const handleDownload = useCallback(async () => {
     const canvas = fabricRef.current;
@@ -238,7 +176,7 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
         <div className="flex items-center gap-2 text-xs text-foreground/70">
           <Crosshair className="h-4 w-4" />
           {initialized ? "Canvas ready" : "Loading canvas..."}
-          {frameLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-foreground/60" />}
+          {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-foreground/60" />}
         </div>
         <div className="flex items-center gap-1.5">
           <Button variant="ghost" size="icon" onClick={handleZoomOut} className="h-8 w-8" title="Zoom out">
@@ -265,12 +203,12 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
         </div>
         {!state.device && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="milky-card px-6 py-4 text-sm text-foreground/70">Upload an image and choose a device to see your mockup.</div>
+            <div className="milky-card px-6 py-4 text-sm text-foreground/70">Select a device to start.</div>
           </div>
         )}
         {state.device && !state.image && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="milky-card px-6 py-4 text-sm text-foreground/70">Upload an image to place it inside the frame.</div>
+            <div className="milky-card px-6 py-4 text-sm text-foreground/70">Upload a screenshot and pick a device frame.</div>
           </div>
         )}
       </div>

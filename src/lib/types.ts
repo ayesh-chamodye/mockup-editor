@@ -23,6 +23,8 @@ export interface Device {
   standHeight?: number;
   baseWidth?: number;
   baseHeight?: number;
+  image?: string;
+  screen?: { x: number; y: number; width: number; height: number; radius?: number };
 }
 
 export interface EditorState {
