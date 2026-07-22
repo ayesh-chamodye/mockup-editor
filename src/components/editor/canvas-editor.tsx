@@ -127,27 +127,22 @@ export function CanvasEditor({ state, setState }: CanvasEditorProps) {
 
       if (state.image) {
         const img = await FabricImage.fromURL(state.image, { crossOrigin: "anonymous" });
-        const clipRect = new Rect({
-          left: 0,
-          top: 0,
-          width: screen.width,
-          height: screen.height,
-          rx: screen.radius,
-          ry: screen.radius,
-          originX: "left",
-          originY: "top",
-        });
-        img.set({
+        const tempCanvas = document.createElement("canvas");
+        tempCanvas.width = screen.width;
+        tempCanvas.height = screen.height;
+        const tempCtx = tempCanvas.getContext("2d");
+        if (tempCtx) {
+          tempCtx.beginPath();
+          tempCtx.roundRect(0, 0, screen.width, screen.height, screen.radius || 0);
+          tempCtx.clip();
+          tempCtx.drawImage(img.getElement(), 0, 0, screen.width, screen.height);
+        }
+        const clippedImg = new FabricImage(tempCanvas, {
           left: baseLeft + screen.x,
           top: baseTop + screen.y,
-          originX: "left",
-          originY: "top",
-          scaleX: screen.width / (img.width || screen.width),
-          scaleY: screen.height / (img.height || screen.height),
           hasControls: false,
-          clipPath: clipRect,
         });
-        canvas.add(img);
+        canvas.add(clippedImg);
       }
     } catch (e) {
       console.error("render failed", e);
