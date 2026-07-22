@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { useRef, useState } from "react";
-import { Canvas } from "fabric";
-import { Trash2, ZoomIn, ZoomOut, Maximize } from "lucide-react";
+import { useRef, useState, useEffect, useCallback } from "react";
+import { Canvas, Rect, Image as FabricImage, Shadow, Group } from "fabric";
+import { Trash2, ZoomIn, ZoomOut, Maximize, Crosshair, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Device, EditorState } from "@/lib/types";
 
@@ -12,90 +12,283 @@ interface CanvasEditorProps {
   setState: React.Dispatch<React.SetStateAction<EditorState>>;
 }
 
+function getDeviceColorFill(color: EditorState["deviceColor"]) {
+  switch (color) {
+    case "white":
+      return "#f5f5f7";
+    case "silver":
+      return "#e5e5e5";
+    case "blue":
+      return "#1f3b5c";
+    case "gold":
+      return "#f2d6a2";
+    case "black":
+    default:
+      return "#0f0f14";
+  }
+}
+
 export function CanvasEditor({ state, setState }: CanvasEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasElRef = useRef<HTMLCanvasElement | null>(null);
   const fabricRef = useRef<Canvas | null>(null);
   const [zoom, setZoom] = useState(1);
-  const [ready, setReady] = useState(false);
+  const [initialized, setInitialized] = useState(false);
+  const [imageLoading, setImageLoading] = useState(false);
 
-  React.useEffect(() => {
-    if (!canvasRef.current || !containerRef.current || fabricRef.current) return;
-
-    const { width, height } = containerRef.current.getBoundingClientRect();
-    const canvas = new Canvas(canvasRef.current, {
-      width: width || 800,
-      height: height || 600,
+  const ensureCanvas = useCallback(() => {
+    if (fabricRef.current) return fabricRef.current;
+    if (!canvasElRef.current || !containerRef.current) return null;
+    const cont = containerRef.current.getBoundingClientRect();
+    const w = cont.width || 800;
+    const h = cont.height || 600;
+    const canvas = new Canvas(canvasElRef.current, {
+      width: w,
+      height: h,
       backgroundColor: state.backgroundType === "transparent" ? "" : state.backgroundColor,
       preserveObjectStacking: true,
+      selection: false,
     });
-
     fabricRef.current = canvas;
-    setReady(true);
+    return canvas;
+  }, [state.backgroundType, state.backgroundColor]);
+
+  useEffect(() => {
+    const canvas = ensureCanvas();
+    if (!canvas) return;
+    setInitialized(true);
 
     const handleResize = () => {
-      const { width: w, height: h } = containerRef.current!.getBoundingClientRect();
-      canvas.setDimensions({ width: w, height: h });
-      canvas.renderAll();
+      const c = fabricRef.current;
+      const cont = containerRef.current;
+      if (!c || !cont) return;
+      const w = cont.getBoundingClientRect().width || 800;
+      const h = cont.getBoundingClientRect().height || 600;
+      c.setDimensions({ width: w, height: h });
+      c.renderAll();
     };
-
-    const resizeObserver = new ResizeObserver(handleResize);
-    resizeObserver.observe(containerRef.current);
+    const ro = new ResizeObserver(handleResize);
+    if (containerRef.current) ro.observe(containerRef.current);
     window.addEventListener("resize", handleResize);
-
     return () => {
-      resizeObserver.disconnect();
+      ro.disconnect();
       window.removeEventListener("resize", handleResize);
-      canvas.dispose();
+      fabricRef.current?.dispose();
       fabricRef.current = null;
     };
-  }, []);
+  }, [ensureCanvas]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const canvas = fabricRef.current;
-    if (!canvas || !ready) return;
-
+    if (!canvas) return;
     canvas.backgroundColor = state.backgroundType === "transparent" ? "" : state.backgroundColor;
     canvas.renderAll();
-  }, [state.backgroundType, state.backgroundColor, ready]);
+  }, [state.backgroundType, state.backgroundColor]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     const canvas = fabricRef.current;
-    if (!canvas || !ready) return;
+    if (!canvas) return;
     canvas.setZoom(zoom);
     canvas.renderAll();
-  }, [zoom, ready]);
+  }, [zoom]);
+
+  const renderMockup = useCallback(async () => {
+    const canvas = fabricRef.current;
+    if (!canvas || !initialized) return;
+
+    canvas.clear();
+    canvas.backgroundColor = state.backgroundType === "transparent" ? "" : state.backgroundColor;
+
+    if (!state.device) {
+      canvas.renderAll();
+      return;
+    }
+
+    const deviceColor = getDeviceColorFill(state.deviceColor);
+    const d = state.device;
+    const cw = canvas.width || 800;
+    const ch = canvas.height || 600;
+
+    const deviceBody = new Rect({
+      rx: d.radius,
+      ry: d.radius,
+      width: d.width,
+      height: d.height,
+      originX: "center",
+      originY: "center",
+      left: 0,
+      top: 0,
+      fill: deviceColor,
+      shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.35)", blur: 45, offsetX: 0, offsetY: 25 }) : undefined,
+      selectable: false,
+      evented: false,
+    });
+
+    const screenClip = new Rect({
+      rx: Math.max(0, d.radius - d.bezel),
+      ry: Math.max(0, d.radius - d.bezel),
+      width: d.screenWidth,
+      height: d.screenHeight,
+      originX: "center",
+      originY: "center",
+      absolutePositioned: false,
+    });
+
+    const items: any[] = [deviceBody];
+    if (d.category === "desktop") {
+      items.push(
+        new Rect({
+          rx: 4,
+          ry: 4,
+          width: 50,
+          height: 70,
+          originX: "center",
+          originY: "top",
+          left: 0,
+          top: d.height / 2,
+          fill: deviceColor,
+          shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.25)", blur: 25, offsetX: 0, offsetY: 15 }) : undefined,
+          selectable: false,
+          evented: false,
+        }),
+        new Rect({
+          rx: 10,
+          ry: 10,
+          width: d.baseWidth || 220,
+          height: d.baseHeight || 28,
+          originX: "center",
+          originY: "top",
+          left: 0,
+          top: d.height / 2 + 70,
+          fill: deviceColor,
+          shadow: state.shadowEnabled ? new Shadow({ color: "rgba(0,0,0,0.25)", blur: 25, offsetX: 0, offsetY: 15 }) : undefined,
+          selectable: false,
+          evented: false,
+        })
+      );
+    }
+
+    if (state.image) {
+      setImageLoading(true);
+      try {
+        const img = await FabricImage.fromURL(state.image, { crossOrigin: "anonymous" });
+        const scaleX = d.screenWidth / (img.width || d.screenWidth);
+        const scaleY = d.screenHeight / (img.height || d.screenHeight);
+        img.set({
+          scaleX,
+          scaleY,
+          originX: "center",
+          originY: "center",
+          left: 0,
+          top: 0,
+          clipPath: screenClip,
+        });
+        const group = new Group([...items, img], {
+          left: cw / 2 + state.translateX,
+          top: ch / 2 + state.translateY,
+          originX: "center",
+          originY: "center",
+          scaleX: state.scale,
+          scaleY: state.scale,
+          angle: state.rotation,
+          hasControls: true,
+        });
+        canvas.add(group);
+        canvas.renderAll();
+      } catch (e) {
+        const group = new Group(items, {
+          left: cw / 2 + state.translateX,
+          top: ch / 2 + state.translateY,
+          originX: "center",
+          originY: "center",
+          scaleX: state.scale,
+          scaleY: state.scale,
+          angle: state.rotation,
+          hasControls: true,
+        });
+        canvas.add(group);
+        canvas.renderAll();
+      } finally {
+        setImageLoading(false);
+      }
+    } else {
+      const group = new Group(items, {
+        left: cw / 2 + state.translateX,
+        top: ch / 2 + state.translateY,
+        originX: "center",
+        originY: "center",
+        scaleX: state.scale,
+        scaleY: state.scale,
+        angle: state.rotation,
+        hasControls: true,
+      });
+      canvas.add(group);
+      canvas.renderAll();
+    }
+  }, [state, initialized]);
+
+  useEffect(() => {
+    if (initialized) renderMockup();
+  }, [initialized, state.device, state.image, state.scale, state.translateX, state.translateY, state.rotation, state.deviceColor, state.shadowEnabled, state.backgroundColor, renderMockup]);
+
+  const handleDownload = useCallback(async () => {
+    const canvas = fabricRef.current;
+    if (!canvas || !initialized) return;
+    const url = canvas.toDataURL({ format: "png", quality: 1, multiplier: 2, enableRetinaScaling: true });
+    const link = document.createElement("a");
+    link.download = `mockup-${Date.now()}.png`;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }, [initialized]);
 
   const handleZoomIn = () => setZoom((z) => Math.min(z + 0.1, 3));
   const handleZoomOut = () => setZoom((z) => Math.max(z - 0.1, 0.3));
   const handleResetZoom = () => setZoom(1);
 
   return (
-    <div className="flex h-full w-full flex-col">
-      <div className="flex items-center justify-between border-b border-border/60 px-3 py-2">
-        <span className="text-xs text-foreground/70">
-          {ready ? "Canvas ready" : "Loading canvas..."}
-        </span>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={handleZoomOut} title="Zoom out">
+    <div className="flex h-full w-full flex-col bg-background">
+      <div className="flex items-center justify-between border-b border-border/60 bg-background/75 px-4 py-2.5 backdrop-blur-xl">
+        <div className="flex items-center gap-2 text-xs text-foreground/70">
+          <Crosshair className="h-4 w-4" />
+          {initialized ? "Canvas ready" : "Loading canvas..."}
+          {imageLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-foreground/60" />}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button variant="ghost" size="icon" onClick={handleZoomOut} className="h-8 w-8" title="Zoom out">
             <ZoomOut className="h-4 w-4" />
           </Button>
-          <span className="min-w-[4rem] text-center text-xs">{Math.round(zoom * 100)}%</span>
-          <Button variant="ghost" size="icon" onClick={handleZoomIn} title="Zoom in">
+          <span className="min-w-[3.5rem] text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
+          <Button variant="ghost" size="icon" onClick={handleZoomIn} className="h-8 w-8" title="Zoom in">
             <ZoomIn className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={handleResetZoom} title="Reset zoom">
+          <span className="mx-1 h-5 w-px bg-border/60" />
+          <Button variant="ghost" size="icon" onClick={handleResetZoom} className="h-8 w-8" title="Reset zoom">
             <Maximize className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" title="Delete selected">
-            <Trash2 className="h-4 w-4" />
+          <Button variant="ghost" size="icon" title="Download PNG" className="h-8 w-8" onClick={handleDownload}>
+            <Maximize className="h-4 w-4 rotate-180" />
           </Button>
         </div>
       </div>
-      <div ref={containerRef} className="flex-1 min-h-0 bg-muted/40">
-        <canvas ref={canvasRef} />
+      <div ref={containerRef} className="relative flex-1 min-h-0">
+        <div className="absolute inset-0 bg-dot-pattern opacity-[0.55] dark:opacity-[0.25]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-violet-600/10 via-transparent to-rose-600/10" />
+        <div className="relative h-full w-full">
+          <canvas ref={canvasElRef} />
+        </div>
+        {!state.device && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="milky-card px-6 py-4 text-sm text-foreground/70">Upload an image and choose a device to see your mockup.</div>
+          </div>
+        )}
+        {state.device && !state.image && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="milky-card px-6 py-4 text-sm text-foreground/70">Upload an image to place it inside the frame.</div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
-
