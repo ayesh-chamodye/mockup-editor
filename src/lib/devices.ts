@@ -20,7 +20,7 @@ export const devices: Device[] = [
     screenHeight: 600,
     bezel: 20,
     radius: 48,
-    image: "/devices/iphone-16-pro.svg",
+    image: "/devices/iphone-16-pro.png",
     screen: { x: 20, y: 20, width: 280, height: 600, radius: 38 },
   },
   {
@@ -34,7 +34,7 @@ export const devices: Device[] = [
     screenHeight: 560,
     bezel: 20,
     radius: 44,
-    image: "/devices/iphone-15-pro.svg",
+    image: "/devices/iphone-15-pro.png",
     screen: { x: 20, y: 20, width: 260, height: 560, radius: 34 },
   },
   {
@@ -48,7 +48,7 @@ export const devices: Device[] = [
     screenHeight: 530,
     bezel: 20,
     radius: 36,
-    image: "/devices/iphone-14.svg",
+    image: "/devices/iphone-14.png",
     screen: { x: 20, y: 20, width: 250, height: 530, radius: 26 },
   },
   {
@@ -62,7 +62,7 @@ export const devices: Device[] = [
     screenHeight: 590,
     bezel: 20,
     radius: 40,
-    image: "/devices/pixel-9-pro.svg",
+    image: "/devices/pixel-9-pro.png",
     screen: { x: 20, y: 20, width: 270, height: 590, radius: 30 },
   },
   {
@@ -76,7 +76,7 @@ export const devices: Device[] = [
     screenHeight: 610,
     bezel: 18,
     radius: 38,
-    image: "/devices/samsung-s25-ultra.svg",
+    image: "/devices/samsung-s25-ultra.png",
     screen: { x: 18, y: 18, width: 280, height: 610, radius: 28 },
   },
   {
@@ -90,7 +90,7 @@ export const devices: Device[] = [
     screenHeight: 920,
     bezel: 30,
     radius: 28,
-    image: "/devices/ipad-pro-13.svg",
+    image: "/devices/ipad-pro-13.png",
     screen: { x: 30, y: 30, width: 720, height: 920, radius: 16 },
   },
   {
@@ -104,7 +104,7 @@ export const devices: Device[] = [
     screenHeight: 840,
     bezel: 30,
     radius: 24,
-    image: "/devices/ipad-air.svg",
+    image: "/devices/ipad-air.png",
     screen: { x: 30, y: 30, width: 620, height: 840, radius: 12 },
   },
   {
@@ -118,7 +118,7 @@ export const devices: Device[] = [
     screenHeight: 520,
     bezel: 40,
     radius: 20,
-    image: "/devices/macbook-pro.svg",
+    image: "/devices/macbook-pro.png",
     screen: { x: 40, y: 40, width: 820, height: 520, radius: 10 },
   },
   {
@@ -132,7 +132,7 @@ export const devices: Device[] = [
     screenHeight: 480,
     bezel: 40,
     radius: 18,
-    image: "/devices/macbook-air.svg",
+    image: "/devices/macbook-air.png",
     screen: { x: 40, y: 40, width: 780, height: 480, radius: 8 },
   },
   {
@@ -146,7 +146,7 @@ export const devices: Device[] = [
     screenHeight: 500,
     bezel: 40,
     radius: 20,
-    image: "/devices/surface-laptop.svg",
+    image: "/devices/surface-laptop.png",
     screen: { x: 40, y: 40, width: 800, height: 500, radius: 10 },
   },
   {
@@ -164,7 +164,7 @@ export const devices: Device[] = [
     standHeight: 160,
     baseWidth: 280,
     baseHeight: 40,
-    image: "/devices/imac.svg",
+    image: "/devices/imac.png",
     screen: { x: 20, y: 20, width: 960, height: 660, radius: 14 },
   },
   {
@@ -182,7 +182,7 @@ export const devices: Device[] = [
     standHeight: 60,
     baseWidth: 300,
     baseHeight: 40,
-    image: "/devices/studio-display.svg",
+    image: "/devices/studio-display.png",
     screen: { x: 20, y: 20, width: 940, height: 640, radius: 10 },
   },
   {
@@ -196,7 +196,7 @@ export const devices: Device[] = [
     screenHeight: 660,
     bezel: 20,
     radius: 12,
-    image: "/devices/chrome.svg",
+    image: "/devices/chrome.png",
     screen: { x: 20, y: 34, width: 780, height: 660, radius: 6 },
   },
   {
@@ -210,7 +210,7 @@ export const devices: Device[] = [
     screenHeight: 660,
     bezel: 20,
     radius: 12,
-    image: "/devices/safari.svg",
+    image: "/devices/safari.png",
     screen: { x: 20, y: 34, width: 780, height: 660, radius: 6 },
   },
   {
@@ -224,7 +224,7 @@ export const devices: Device[] = [
     screenHeight: 660,
     bezel: 20,
     radius: 16,
-    image: "/devices/arc-browser.svg",
+    image: "/devices/arc-browser.png",
     screen: { x: 20, y: 34, width: 780, height: 660, radius: 10 },
   },
 ];
